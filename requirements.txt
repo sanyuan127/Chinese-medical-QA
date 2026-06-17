@@ -1,0 +1,16 @@
+# 基础依赖
+flask==2.3.3
+numpy==1.24.4
+pandas==2.0.3
+tqdm==4.66.1
+
+# 深度学习
+torch==2.0.1
+transformers==4.35.2
+
+# 向量检索：默认使用 FAISS（Milvus 需要额外服务）
+# 如果要切换到 Milvus，请额外安装 pymilvus==2.3.5 并在 config.py 中切换
+faiss-cpu==1.7.4
+
+# 中文分词与文本处理（仅当需要文本清洗时启用）
+# jieba==0.42.1

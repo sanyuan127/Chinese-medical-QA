@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>智能医疗问答系统 — 基于 COV-BIGRU 深度学习语义相似度</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- 字体 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- 图标 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<!-- ========== 顶部导航 ========== -->
+<header class="navbar">
+  <div class="navbar-brand">
+    <div class="brand-icon">
+      <i class="fa-solid fa-briefcase-medical"></i>
+    </div>
+    <div class="brand-text">
+      <h1>智能医疗问答系统</h1>
+      <span class="brand-sub">基于 COV-BIGRU 语义相似度</span>
+    </div>
+  </div>
+  <div class="navbar-status" id="navStatus">
+    <span class="status-dot"></span>
+    <span id="statusText">系统加载中…</span>
+  </div>
+</header>
+
+<!-- ========== 副标题信息栏 ========== -->
+<div class="info-bar">
+  <div class="info-item">
+    <i class="fa-solid fa-layer-group"></i>
+    <span>向量库：<b id="infoVdb">--</b></span>
+  </div>
+  <div class="info-item">
+    <i class="fa-solid fa-database"></i>
+    <span>数据库：<b id="infoRdb">--</b></span>
+  </div>
+  <div class="info-item">
+    <i class="fa-solid fa-brain"></i>
+    <span>编码器：<b id="infoEncoder">--</b></span>
+  </div>
+  <div class="info-item">
+    <i class="fa-solid fa-book-medical"></i>
+    <span>知识库：<b id="infoTotal">--</b> 条</span>
+  </div>
+</div>
+
+<!-- ========== 主内容区 ========== -->
+<main class="main-layout">
+
+  <!-- ======= 左侧：科室选择面板 ======= -->
+  <aside class="dept-panel">
+    <div class="panel-header">
+      <h2><i class="fa-solid fa-hospital"></i> 选择科室</h2>
+      <p class="panel-desc">精准匹配，同一领域问答更准确</p>
+    </div>
+
+    <div class="dept-list" id="deptList">
+      <div class="dept-item" data-dept="儿科" data-key="pediatrics">
+        <div class="dept-icon">🧒</div>
+        <div class="dept-info">
+          <div class="dept-name">儿科</div>
+          <div class="dept-count" id="cnt-pediatrics">-</div>
+        </div>
+        <div class="dept-check"><i class="fa-solid fa-check"></i></div>
+      </div>
+
+      <div class="dept-item" data-dept="妇产科" data-key="obgyn">
+        <div class="dept-icon">👩</div>
+        <div class="dept-info">
+          <div class="dept-name">妇产科</div>
+          <div class="dept-count" id="cnt-obgyn">-</div>
+        </div>
+        <div class="dept-check"><i class="fa-solid fa-check"></i></div>
+      </div>
+
+      <div class="dept-item" data-dept="男科" data-key="andrology">
+        <div class="dept-icon">🧑</div>
+        <div class="dept-info">
+          <div class="dept-name">男科</div>
+          <div class="dept-count" id="cnt-andrology">-</div>
+        </div>
+        <div class="dept-check"><i class="fa-solid fa-check"></i></div>
+      </div>
+
+      <div class="dept-item" data-dept="肿瘤科" data-key="oncology">
+        <div class="dept-icon">🔬</div>
+        <div class="dept-info">
+          <div class="dept-name">肿瘤科</div>
+          <div class="dept-count" id="cnt-oncology">-</div>
+        </div>
+        <div class="dept-check"><i class="fa-solid fa-check"></i></div>
+      </div>
+
+      <div class="dept-item" data-dept="内科" data-key="internal_med">
+        <div class="dept-icon">🩺</div>
+        <div class="dept-info">
+          <div class="dept-name">内科</div>
+          <div class="dept-count" id="cnt-internal_med">-</div>
+        </div>
+        <div class="dept-check"><i class="fa-solid fa-check"></i></div>
+      </div>
+
+      <div class="dept-item" data-dept="外科" data-key="surgery">
+        <div class="dept-icon">💉</div>
+        <div class="dept-info">
+          <div class="dept-name">外科</div>
+          <div class="dept-count" id="cnt-surgery">-</div>
+        </div>
+        <div class="dept-check"><i class="fa-solid fa-check"></i></div>
+      </div>
+    </div>
+
+    <!-- 选中状态 -->
+    <div class="dept-active-info" id="deptActiveInfo">
+      <i class="fa-solid fa-location-crosshairs"></i>
+      <span>当前科室：<b id="curDept">未选择</b></span>
+    </div>
+
+    <!-- 模型说明 -->
+    <div class="model-card">
+      <div class="model-card-title"><i class="fa-solid fa-microchip"></i> 模型架构</div>
+      <div class="model-tags">
+        <span class="tag">COV-BIGRU</span>
+        <span class="tag">孪生网络</span>
+        <span class="tag">BERT</span>
+        <span class="tag">CNN</span>
+        <span class="tag">BiGRU</span>
+        <span class="tag">语义相似度</span>
+      </div>
+      <div class="model-accuracy">
+        <span>模型准确率</span>
+        <b>87.6%</b>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ======= 右侧：对话面板 ======= -->
+  <section class="chat-panel">
+
+    <!-- 聊天头 -->
+    <div class="chat-head">
+      <div class="chat-head-left">
+        <div class="ai-avatar">
+          <i class="fa-solid fa-user-doctor"></i>
+        </div>
+        <div>
+          <div class="ai-name">AI 医疗助手</div>
+          <div class="ai-status"><span class="online-dot"></span>在线</div>
+        </div>
+      </div>
+      <div class="chat-head-right">
+        <div class="remain-box" id="remainBox">
+          <i class="fa-solid fa-rotate-right"></i>
+          <span>剩余 <b id="remainCount">4</b> 次更新</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 消息区 -->
+    <div class="chat-body" id="chatBody">
+      <!-- 欢迎消息 -->
+      <div class="welcome-card" id="welcomeCard">
+        <div class="welcome-icon"><i class="fa-solid fa-hand-holding-heart"></i></div>
+        <h3>您好，我是智能医疗问答助手</h3>
+        <p>请先在左侧<strong>选择科室</strong>，再<strong>输入症状或问题</strong>，我将为您匹配合适的医疗参考意见。</p>
+        <div class="welcome-examples">
+          <span class="welcome-examples-title">试试这样问：</span>
+          <button class="example-btn" onclick="fillQuestion('小儿肥胖的治疗方案')">小儿肥胖的治疗方案</button>
+          <button class="example-btn" onclick="fillQuestion('妊娠期高血压的概念')">妊娠期高血压的概念</button>
+          <button class="example-btn" onclick="fillQuestion('前列腺癌晚期不想吃饭怎么办')">前列腺癌晚期不想吃饭怎么办</button>
+          <button class="example-btn" onclick="fillQuestion('高血压吃什么药最好')">高血压吃什么药最好</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 输入区 -->
+    <div class="chat-input-area">
+      <div class="input-wrapper">
+        <textarea
+          id="questionInput"
+          placeholder="请描述您的症状或问题，按 Enter 发送，Shift+Enter 换行…"
+          rows="1"
+          autofocus
+        ></textarea>
+        <button class="send-btn" id="sendBtn" title="发送">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </div>
+      <div class="input-bottom">
+        <button class="update-btn" id="updateBtn" disabled>
+          <i class="fa-solid fa-rotate"></i> 换一条答案
+        </button>
+        <button class="clear-btn" id="clearBtn">
+          <i class="fa-solid fa-trash-can"></i> 清空对话
+        </button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Toast 通知 -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ============================================================
+// 状态
+// ============================================================
+const App = {
+  dept: null,
+  candidates: [],
+  currentIdx: 0,
+  remainUpdates: 4,
+  loading: false,
+
+  // 推荐问题列表（每个科室 2 个）
+  examples: {
+    "儿科": ["小儿肥胖的治疗方案", "宝宝发烧38.5度怎么处理"],
+    "妇产科": ["妊娠期高血压的概念", "孕妇贫血吃什么补血最快"],
+    "男科": ["前列腺炎怎么治疗", "阳痿是什么原因引起的"],
+    "肿瘤科": ["甲状腺癌的晚期症状", "肺癌早期能治好吗"],
+    "内科": ["高血压吃什么药最好", "糖尿病的早期症状"],
+    "外科": ["胆结石多大需要手术", "腰椎间盘突出怎么办"],
+  }
+};
+
+// ============================================================
+// 工具函数
+// ============================================================
+const $ = id => document.getElementById(id);
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#039;');
+}
+
+function formatTime() {
+  const d = new Date();
+  return `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
+}
+
+// ============================================================
+// Toast 通知
+// ============================================================
+function showToast(msg, type = 'info') {
+  const container = $('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  const iconMap = {
+    success: 'fa-check-circle',
+    error: 'fa-times-circle',
+    info: 'fa-info-circle',
+    warn: 'fa-exclamation-triangle'
+  };
+  toast.innerHTML = `<i class="fa-solid ${iconMap[type]||iconMap.info}"></i><span>${escapeHtml(msg)}</span>`;
+  container.appendChild(toast);
+  // 动画
+  requestAnimationFrame(() => toast.classList.add('show'));
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 400);
+  }, 3000);
+}
+
+// ============================================================
+// 消息渲染
+// ============================================================
+function addMessage(role, html, extraClass = '') {
+  // 隐藏欢迎卡
+  const welcome = $('welcomeCard');
+  if (welcome) welcome.style.display = 'none';
+
+  const body = $('chatBody');
+  const div = document.createElement('div');
+  div.className = `message message-${role} ${extraClass}`;
+
+  if (role === 'user') {
+    div.innerHTML = `
+      <div class="msg-bubble">
+        <span class="msg-text">${escapeHtml(html)}</span>
+        <span class="msg-time">${formatTime()}</span>
+      </div>
+      <div class="msg-avatar user-avatar"><i class="fa-solid fa-user"></i></div>
+    `;
+  } else {
+    div.innerHTML = `
+      <div class="msg-avatar bot-avatar"><i class="fa-solid fa-robot"></i></div>
+      <div class="msg-bubble bot-bubble">
+        ${html}
+        <span class="msg-time">${formatTime()}</span>
+      </div>
+    `;
+  }
+
+  body.appendChild(div);
+  body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
+  return div;
+}
+
+// 打字机效果
+function typeWriter(element, text, speed = 15) {
+  return new Promise(resolve => {
+    let i = 0;
+    element.innerHTML = '';
+    function type() {
+      if (i < text.length) {
+        element.innerHTML += text.charAt(i);
+        i++;
+        setTimeout(type, speed);
+      } else {
+        resolve();
+      }
+    }
+    type();
+  });
+}
+
+// ============================================================
+// 系统消息（提示/警告）
+// ============================================================
+function addSystemMsg(html) {
+  const body = $('chatBody');
+  const div = document.createElement('div');
+  div.className = 'system-msg';
+  div.innerHTML = html;
+  body.appendChild(div);
+  body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
+}
+
+// ============================================================
+// 加载动画
+// ============================================================
+function showLoading() {
+  const body = $('chatBody');
+  const div = document.createElement('div');
+  div.className = 'message message-bot loading-msg';
+  div.id = 'loadingEl';
+  div.innerHTML = `
+    <div class="msg-avatar bot-avatar"><i class="fa-solid fa-robot"></i></div>
+    <div class="msg-bubble bot-bubble">
+      <div class="typing">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+  `;
+  body.appendChild(div);
+  body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
+}
+
+function hideLoading() {
+  const el = $('loadingEl');
+  if (el) el.remove();
+}
+
+// ============================================================
+// 渲染答案卡片
+// ============================================================
+function similarityColor(sim) {
+  if (sim >= 0.9) return '#10b981';
+  if (sim >= 0.8) return '#3b82f6';
+  if (sim >= 0.7) return '#f59e0b';
+  return '#ef4444';
+}
+
+function renderAnswerCard(data, index) {
+  const label = index === 0 ? '最佳匹配' : `备选答案 ${index}`;
+  const sim = data.similarity || 0;
+  const simColor = similarityColor(sim);
+  const simPct = (sim * 100).toFixed(1);
+
+  const html = `
+    <div class="answer-card">
+      <div class="answer-card-header">
+        <span class="answer-label"><i class="fa-solid fa-tag"></i> ${label}</span>
+        <span class="sim-badge" style="background:${simColor}20;color:${simColor}">
+          <i class="fa-solid fa-fire"></i> ${simPct}%
+        </span>
+      </div>
+      <div class="ref-question">
+        <i class="fa-solid fa-quote-left"></i>
+        <span>${escapeHtml(data.sent)}</span>
+      </div>
+      <div class="answer-text" id="ansText-${index}">${escapeHtml(data.answer)}</div>
+    </div>
+  `;
+  return html;
+}
+
+function renderSimilarQuestions(sims) {
+  if (!sims || sims.length === 0) return '';
+  const chips = sims.map(q => `
+    <button class="sim-chip"
+      data-quest="${escapeHtml(q.sent)}"
+      data-id="${q.id}"
+      data-sim="${q.similarity}">
+      <i class="fa-solid fa-rotate-right"></i>
+      ${escapeHtml(q.sent)}
+    </button>
+  `).join('');
+  return `
+    <div class="sim-section">
+      <div class="sim-title"><i class="fa-solid fa-lightbulb"></i> 您是否想问：</div>
+      <div class="sim-chips">${chips}</div>
+    </div>
+  `;
+}
+
+// ============================================================
+// API 请求
+// ============================================================
+async function sendQuestion(question) {
+  if (!App.dept) {
+    showToast('请先在左侧选择问诊科室！', 'warn');
+    return;
+  }
+  if (!question.trim()) {
+    showToast('请先输入您的问题！', 'warn');
+    return;
+  }
+  if (App.loading) return;
+
+  // 显示用户消息
+  addMessage('user', question);
+
+  // 显示加载
+  App.loading = true;
+  $('sendBtn').disabled = true;
+  showLoading();
+
+  // 清空输入框
+  $('questionInput').value = '';
+  $('questionInput').style.height = 'auto';
+
+  try {
+    const resp = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dept: App.dept, question })
+    });
+    const json = await resp.json();
+    hideLoading();
+    App.loading = false;
+    $('sendBtn').disabled = false;
+
+    if (!json.ok) {
+      showToast(json.msg || '请求失败', 'error');
+      return;
+    }
+
+    // 重置状态
+    App.candidates = [];
+    App.currentIdx = 0;
+    App.remainUpdates = 4;
+    $('remainCount').textContent = App.remainUpdates;
+    $('updateBtn').disabled = false;
+    $('remainBox').classList.add('active');
+
+    // 主答案
+    const best = json.data.best;
+    App.candidates.push({ ...best, index: 0 });
+
+    const botDiv = addMessage('bot', '');
+    const mainHtml = renderAnswerCard(best, 0);
+    const simHtml = renderSimilarQuestions(json.data.similar_questions);
+    botDiv.querySelector('.bot-bubble').innerHTML = mainHtml + simHtml;
+
+    // 滚动
+    $('chatBody').scrollTo({ top: $('chatBody').scrollHeight, behavior: 'smooth' });
+
+    // 绑定相似问题点击
+    botDiv.querySelectorAll('.sim-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const q = chip.dataset.quest;
+        $('questionInput').value = q;
+        $('questionInput').focus();
+        sendQuestion(q);
+      });
+    });
+
+    showToast('找到匹配答案，相似度 ' + (best.similarity * 100).toFixed(1) + '%', 'success');
+
+  } catch (err) {
+    hideLoading();
+    App.loading = false;
+    $('sendBtn').disabled = false;
+    showToast('网络错误：' + err.message, 'error');
+  }
+}
+
+// ============================================================
+// 更新答案
+// ============================================================
+$('updateBtn').addEventListener('click', () => {
+  if (App.remainUpdates <= 0 || App.candidates.length <= 1) {
+    showToast('没有更多答案了，请重新输入问题！', 'warn');
+    return;
+  }
+  // 跳过已显示的
+  let nextIdx = App.currentIdx + 1;
+  if (nextIdx >= App.candidates.length) {
+    showToast('没有更多答案了，请重新输入问题！', 'warn');
+    return;
+  }
+
+  App.currentIdx = nextIdx;
+  App.remainUpdates--;
+  $('remainCount').textContent = App.remainUpdates;
+  if (App.remainUpdates === 0) {
+    $('updateBtn').disabled = true;
+    $('remainBox').classList.remove('active');
+  }
+
+  const c = App.candidates[App.currentIdx];
+  const html = renderAnswerCard({ sent: c.sent, answer: c.answer, similarity: c.similarity }, App.remainUpdates < 4 ? 5 - App.remainUpdates : 'N');
+  addMessage('bot', html);
+  showToast(`已切换到第 ${5 - App.remainUpdates} 条备选答案`, 'info');
+});
+
+// ============================================================
+// 清空对话
+// ============================================================
+$('clearBtn').addEventListener('click', () => {
+  App.candidates = [];
+  App.currentIdx = 0;
+  App.remainUpdates = 4;
+  $('remainCount').textContent = App.remainUpdates;
+  $('updateBtn').disabled = false;
+  $('remainBox').classList.add('active');
+
+  $('chatBody').innerHTML = '';
+  $('chatBody').appendChild($('welcomeCard') || createWelcomeCard());
+  $('welcomeCard').style.display = '';
+  showToast('对话已清空', 'info');
+});
+
+function createWelcomeCard() {
+  const card = document.createElement('div');
+  card.className = 'welcome-card';
+  card.id = 'welcomeCard';
+  card.innerHTML = `
+    <div class="welcome-icon"><i class="fa-solid fa-hand-holding-heart"></i></div>
+    <h3>您好，我是智能医疗问答助手</h3>
+    <p>请先在左侧<strong>选择科室</strong>，再<strong>输入症状或问题</strong>。</p>
+    <div class="welcome-examples">
+      <span class="welcome-examples-title">试试这样问：</span>
+      <button class="example-btn" onclick="fillQuestion('小儿肥胖的治疗方案')">小儿肥胖的治疗方案</button>
+      <button class="example-btn" onclick="fillQuestion('妊娠期高血压的概念')">妊娠期高血压的概念</button>
+    </div>
+  `;
+  return card;
+}
+
+// 示例问题
+function fillQuestion(q) {
+  $('questionInput').value = q;
+  $('questionInput').focus();
+}
+
+// ============================================================
+// 发送绑定
+// ============================================================
+$('sendBtn').addEventListener('click', () => {
+  const q = $('questionInput').value.trim();
+  if (!q) {
+    showToast('请输入问题后再发送！', 'warn');
+    return;
+  }
+  sendQuestion(q);
+});
+
+$('questionInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    const q = $('questionInput').value.trim();
+    if (q) sendQuestion(q);
+  }
+});
+
+// 自动增高
+$('questionInput').addEventListener('input', () => {
+  $('questionInput').style.height = 'auto';
+  $('questionInput').style.height = Math.min($('questionInput').scrollHeight, 120) + 'px';
+});
+
+// ============================================================
+// 科室选择
+// ============================================================
+document.querySelectorAll('.dept-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.dept-item').forEach(d => d.classList.remove('active'));
+    item.classList.add('active');
+    App.dept = item.dataset.dept;
+    $('curDept').textContent = App.dept;
+    $('deptActiveInfo').classList.add('has-dept');
+
+    // 更新推荐问题
+    const examples = App.examples[App.dept] || [];
+    const welcome = $('welcomeCard');
+    if (welcome) {
+      const btnArea = welcome.querySelector('.welcome-examples');
+      if (btnArea) {
+        btnArea.innerHTML = `<span class="welcome-examples-title">试试这样问：</span>` +
+          examples.map(q => `<button class="example-btn" onclick="fillQuestion('${q.replace(/'/g,"\\'")}')">${escapeHtml(q)}</button>`).join('');
+      }
+    }
+
+    showToast(`已切换到「${App.dept}」`, 'success');
+  });
+});
+
+// ============================================================
+// 初始化：加载系统状态
+// ============================================================
+(async function init() {
+  try {
+    const resp = await fetch('/api/init');
+    const json = await resp.json();
+    if (!json.ok) throw new Error(json.msg);
+
+    const d = json.data;
+    $('statusText').textContent = '系统就绪';
+    $('navStatus').classList.add('ok');
+    $('infoVdb').textContent = d.vector_backend.toUpperCase();
+    $('infoRdb').textContent = d.rdb_backend.toUpperCase();
+    $('infoEncoder').textContent = d.encoder_mode === 'trained' ? 'COV-BIGRU' : 'BERT-Fallback';
+    $('infoTotal').textContent = d.total_qa || 0;
+
+    // 各科室数量
+    const counts = d.department_counts || {};
+    for (const [key, val] of Object.entries(counts)) {
+      const el = document.getElementById('cnt-' + key);
+      if (el) el.textContent = val + ' 条';
+    }
+  } catch (e) {
+    $('statusText').textContent = '后端未启动';
+    $('navStatus').classList.add('error');
+    showToast('后端服务未启动，请先运行 python app.py', 'error');
+  }
+})();
+</script>
+
+</body>
+</html>
